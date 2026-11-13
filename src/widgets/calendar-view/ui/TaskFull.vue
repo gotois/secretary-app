@@ -22,6 +22,8 @@
         color="white"
         text-color="accent"
         icon="share"
+        :loading="preparingFiles"
+        :aria-label="$t('archiveList.shareFile')"
         class="absolute"
         style="top: 0; left: 18px; transform: translateY(-50%)"
         @click="onSheet"
@@ -85,7 +87,7 @@
   </TaskDetails>
 </template>
 <script lang="ts" setup>
-import { PropType } from 'vue'
+import { onBeforeUnmount, PropType, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   uid,
@@ -113,6 +115,7 @@ import {
   getFileFromUrl,
   filesShare,
   canShare,
+  canShareFiles,
 } from '@/shared/lib/fileHelper'
 import { createCal, googleCalendarUrl } from '@/features/contract-calendar'
 import { mailUrl } from '@/shared/lib/mailHelper'
@@ -213,15 +216,73 @@ const props = defineProps({
   },
 })
 
+const preparingFiles = ref(false)
+let disposed = false
+onBeforeUnmount(() => {
+  disposed = true
+})
+
+async function prepareFilesToShare() {
+  if (preparingFiles.value) return
+  preparingFiles.value = true
+  const attachments = props.attaches.map(({ url }) => url)
+  const eventId = props.eventId
+  try {
+    const files = await Promise.all(
+      attachments.map((url) => getFileFromUrl(url)),
+    )
+    if (
+      disposed ||
+      eventId !== props.eventId ||
+      attachments.length !== props.attaches.length ||
+      attachments.some((url, index) => url !== props.attaches[index].url)
+    )
+      return
+    if (!canShareFiles(files)) {
+      $q.notify({
+        type: 'info',
+        message: $t('components.archiveList.sheet.share.unsupported'),
+      })
+      return
+    }
+    // A fresh click keeps the native share inside user activation on slow networks.
+    $q.bottomSheet({
+      title: $t('components.archiveList.sheet.share.ready'),
+      actions: [
+        {
+          label: $t('components.archiveList.sheet.share.label'),
+          icon: 'share',
+        },
+      ],
+    }).onOk(() => {
+      void filesShare(files).catch((error: unknown) => {
+        console.error(error)
+        $q.notify({
+          type: 'negative',
+          message: $t('components.imageContextMenu.fail'),
+        })
+      })
+    })
+  } catch (error) {
+    if (disposed) return
+    console.error(error)
+    $q.notify({
+      type: 'negative',
+      message: $t('components.imageContextMenu.fail'),
+    })
+  } finally {
+    preparingFiles.value = false
+  }
+}
+
 async function signPresentation(verifiableCredential: VerifiableCredential) {
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-call,@typescript-eslint/no-unsafe-member-access
   const presentation = vc.createPresentation({
     verifiableCredential: [verifiableCredential],
     // todo настроить id и holder
   }) as Presentation
   const suite = await keyPair.getSuite()
   // Если вызвать метод sign два и более раза, то появляется Proof Chains
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-call,@typescript-eslint/no-unsafe-return,@typescript-eslint/no-unsafe-member-access
+
   return await vc.signPresentation({
     presentation,
     suite,
@@ -232,12 +293,12 @@ async function signPresentation(verifiableCredential: VerifiableCredential) {
 
 async function verifyPresentation(presentation: Presentation) {
   const suite = await keyPair.getSuite()
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment,@typescript-eslint/no-unsafe-member-access,@typescript-eslint/no-unsafe-call
+
   const verify = await vc.verify({
     presentation,
     documentLoader,
     suite,
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+
     challenge: Array.isArray(presentation.proof)
       ? presentation.proof[0]?.challenge
       : presentation.proof.challenge,
@@ -256,7 +317,7 @@ function onSheet() {
   const group1: SheetAction[] = [] // Share local
   if (canShare && props.attaches?.length) {
     group1.push({
-      label: $t('components.archiveList.sheet.share.label'),
+      label: $t('components.archiveList.sheet.share.prepare'),
       icon: $q.platform.is.android ? 'share' : 'ios_share',
       color: 'info',
       id: Action.SHARE,
@@ -342,24 +403,10 @@ function onSheet() {
     grid: !$q.platform.is.mobile,
     class: $q.platform.is.desktop ? 'text-center' : '',
     actions: actions,
-    // eslint-disable-next-line @typescript-eslint/no-misused-promises
   }).onOk(async (action: SheetAction) => {
     switch (action.id) {
       case Action.SHARE: {
-        try {
-          const files = [] as File[]
-          for (const attach of props.attaches) {
-            const file = await getFileFromUrl(attach.url)
-            files.push(file)
-          }
-          await filesShare(files)
-        } catch (error) {
-          console.error(error)
-          $q.notify({
-            type: 'negative',
-            message: $t('components.imageContextMenu.fail'),
-          })
-        }
+        await prepareFilesToShare()
         break
       }
       case Action.PUBLISH: {
@@ -379,7 +426,7 @@ function onSheet() {
         // Затем пользователь загружает свою презентацию на свой pod
         // После этого пользователь делится ссылкой на свою презентацию с другим пользователем
         const [contract] = await contractStore.filteredByIds([props.eventId])
-        /* eslint-disable */
+
         const presentation = (await signPresentation({
           '@context': ['https://www.w3.org/2018/credentials/v1'],
           'id':
@@ -396,7 +443,7 @@ function onSheet() {
           } as CredentialSubject,
           'proof': contract.proof,
         })) as Presentation
-        /* eslint-enable */
+
         console.log('presentation', presentation)
         // todo настроить правильную верификацию
         try {

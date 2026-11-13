@@ -428,7 +428,11 @@ export default {
           fail: 'Copy failed',
         },
         share: {
-          label: 'Save document',
+          label: 'Share attachments',
+          prepare: 'Prepare attachments to share',
+          ready: 'Attachments are ready. Tap “Share attachments”',
+          unsupported:
+            'Sharing these attachments is unavailable. Open a file from its image menu.',
           fail: 'Error sharing file',
         },
         event: {

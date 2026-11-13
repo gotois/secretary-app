@@ -44,8 +44,10 @@ const batteryLevel = computed(() => {
 
 const now = ref<Date>(new Date())
 
-const connectionSupports = Reflect.has(navigator, 'connection')
+const connection = navigator.connection
+const connectionSupports = !!connection
 const batterySupports = Reflect.has(navigator, 'getBattery')
+let disposed = false
 const updateDate = setInterval(() => {
   now.value = new Date()
 }, 1000)
@@ -94,13 +96,12 @@ function signalIcon(connectionType: string) {
 }
 
 function watchConnection() {
-  state.connectionType = navigator.connection?.effectiveType ?? ''
-  navigator.connection.addEventListener('change', () => {
-    console.warn(
-      `Connection type changed to ${navigator.connection.effectiveType}`,
-    )
-    state.connectionType = navigator.connection?.effectiveType ?? ''
-  })
+  state.connectionType = connection?.effectiveType ?? ''
+  connection?.addEventListener('change', onConnectionChange)
+}
+function onConnectionChange() {
+  console.warn(`Connection type changed to ${connection?.effectiveType}`)
+  state.connectionType = connection?.effectiveType ?? ''
 }
 
 let batteryManager: {
@@ -123,7 +124,9 @@ onMounted(async () => {
     watchConnection()
   }
   if (batterySupports) {
-    batteryManager = await navigator.getBattery()
+    const battery = await navigator.getBattery()
+    if (disposed) return
+    batteryManager = battery
 
     state.batteryCharging = batteryManager.charging
     state.batteryLevel = batteryManager.level
@@ -133,6 +136,8 @@ onMounted(async () => {
   }
 })
 onUnmounted(() => {
+  disposed = true
+  connection?.removeEventListener('change', onConnectionChange)
   if (batteryManager) {
     batteryManager.removeEventListener('chargingchange', onChargingChange)
     batteryManager.removeEventListener('levelchange', onLevelChange)

@@ -8,7 +8,6 @@ export function readFilePromise(file: FileLike): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
     reader.onerror = (error) => {
-      // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
       reject(error)
     }
     reader.onloadend = () => {
@@ -27,14 +26,31 @@ export function readFilesPromise(files: FileLike[]) {
   return Promise.all(promises) as Promise<string[]>
 }
 
-export const canShare = typeof navigator.share === 'function'
+export const canShare =
+  typeof navigator.share === 'function' &&
+  typeof navigator.canShare === 'function'
+
+export function canShareFiles(files: File[]): boolean {
+  if (
+    !files.length ||
+    typeof navigator.share !== 'function' ||
+    typeof navigator.canShare !== 'function'
+  )
+    return false
+  try {
+    // Check files alone: an unsupported files member must not pass via title.
+    return navigator.canShare({ files })
+  } catch {
+    return false
+  }
+}
 
 export async function filesShare(files: File[], title?: string) {
   const shareData = {
     title: title ?? 'Files',
     files: files,
   }
-  if (!navigator.canShare(shareData)) {
+  if (!canShareFiles(files)) {
     throw new Error('Specified data cannot be shared.')
   }
   try {
@@ -51,7 +67,7 @@ export async function fileShare(file: File, title?: string) {
     title: title ?? file.name,
     files: [file],
   }
-  if (!navigator.canShare(shareData)) {
+  if (!canShareFiles([file])) {
     throw new Error('Specified data cannot be shared.')
   }
   try {
@@ -65,6 +81,7 @@ export async function fileShare(file: File, title?: string) {
 
 export async function getFileFromUrl(url: string, name?: string) {
   const base64Response = await fetch(url)
+  if (!base64Response.ok) throw new Error('File download failed.')
   const blob = await base64Response.blob()
 
   return new File([blob], name ?? `file_${uid()}.${getFileExt(blob.type)}`, {
@@ -74,10 +91,20 @@ export async function getFileFromUrl(url: string, name?: string) {
 
 export async function convertBlobToPng(blob: FileLike) {
   const imageBitmap = await createImageBitmap(blob)
-  const canvas = document.createElement('canvas')
-  canvas.width = imageBitmap.width
-  canvas.height = imageBitmap.height
-  const ctx = canvas.getContext('2d')
-  ctx.drawImage(imageBitmap, 0, 0)
-  return new Promise<Blob>((resolve) => canvas.toBlob(resolve, PNG_MIME_TYPE))
+  try {
+    const canvas = document.createElement('canvas')
+    canvas.width = imageBitmap.width
+    canvas.height = imageBitmap.height
+    const ctx = canvas.getContext('2d')
+    if (!ctx) throw new Error('Image conversion is unavailable.')
+    ctx.drawImage(imageBitmap, 0, 0)
+    return await new Promise<Blob>((resolve, reject) =>
+      canvas.toBlob((png) => {
+        if (png) resolve(png)
+        else reject(new Error('PNG conversion failed.'))
+      }, PNG_MIME_TYPE),
+    )
+  } finally {
+    imageBitmap.close()
+  }
 }

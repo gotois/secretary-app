@@ -1,6 +1,6 @@
-import { defineComponent, h, ref } from 'vue'
+import { defineComponent, h, nextTick, ref } from 'vue'
 import { mount } from '@vue/test-utils'
-import { describe, expect, test, vi } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 
 vi.mock('quasar', async (importOriginal) => {
   const original = await importOriginal<typeof import('quasar')>()
@@ -41,9 +41,24 @@ const stubs = {
   QTooltip: true,
 }
 
+function createCalendarEvent() {
+  const event = document.createElement('div')
+  event.dataset.eventId = 'event-uid'
+  event.tabIndex = 0
+  event.setAttribute('role', 'button')
+  document.body.append(event)
+  return event
+}
+
+afterEach(() => {
+  document.body.replaceChildren()
+})
+
 describe('MCP read-only calendar event popup', () => {
   test('opens the shared TaskDetails popup by keyboard and formats dates in the host timezone', async () => {
+    const event = createCalendarEvent()
     const wrapper = mount(CalendarEvent, {
+      attachTo: event,
       props: {
         readOnly: true,
         eventId: 'event-uid',
@@ -55,10 +70,11 @@ describe('MCP read-only calendar event popup', () => {
         timezone: 'Europe/Berlin',
         locale: 'en-GB',
       },
-      global: { stubs },
+      global: { stubs, directives: { ripple: () => {} } },
     })
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
-    await wrapper.get('[role="button"]').trigger('keydown', { key: 'Enter' })
+    event.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
+    await nextTick()
     expect(wrapper.findComponent(TaskDetails).exists()).toBe(true)
     expect(wrapper.get('[role="dialog"]').text()).toContain(
       '29 Mar 2026, 01:30 — 29 Mar 2026, 03:30',
@@ -71,7 +87,9 @@ describe('MCP read-only calendar event popup', () => {
   })
 
   test('opens date-only events with space without shifting the host day', async () => {
+    const event = createCalendarEvent()
     const wrapper = mount(CalendarEvent, {
+      attachTo: event,
       props: {
         readOnly: true,
         eventId: 'event-uid',
@@ -81,9 +99,12 @@ describe('MCP read-only calendar event popup', () => {
         timezone: 'Asia/Tokyo',
         locale: 'en-GB',
       },
-      global: { stubs },
+      global: { stubs, directives: { ripple: () => {} } },
     })
-    await wrapper.get('[role="button"]').trigger('keydown', { key: ' ' })
+    event.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }))
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    event.dispatchEvent(new KeyboardEvent('keyup', { key: ' ' }))
+    await nextTick()
     const details = wrapper.getComponent(TaskDetails)
     expect(details.props('startTime').toISOString()).toBe(
       '2026-09-30T15:00:00.000Z',

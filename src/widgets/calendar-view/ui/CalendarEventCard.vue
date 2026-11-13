@@ -1,15 +1,11 @@
 <template>
   <QCard
+    ref="card"
     v-ripple
     flat
     :dark="!$q.dark.isActive"
     bordered
     square
-    :tabindex="readOnly ? 0 : undefined"
-    :role="readOnly ? 'button' : undefined"
-    :aria-label="title"
-    @keydown.enter.prevent="popup?.show()"
-    @keydown.space.prevent="popup?.show()"
   >
     <QCardSection
       class="q-pa-xs justify-between items-center items-baseline"
@@ -89,7 +85,13 @@
   </QCard>
 </template>
 <script lang="ts" setup>
-import { defineAsyncComponent, ref, type PropType } from 'vue'
+import {
+  defineAsyncComponent,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  type PropType,
+} from 'vue'
 import { useI18n } from 'vue-i18n'
 import { QCard, QCardSection, QPopupProxy, useQuasar } from 'quasar'
 import { useRouter } from 'vue-router'
@@ -108,6 +110,35 @@ const $t = i18n.t
 const emit = defineEmits(['remove'])
 
 const popup = ref<InstanceType<typeof QPopupProxy>>()
+const card = ref<InstanceType<typeof QCard>>()
+let calendarEvent: HTMLElement | null = null
+
+function onEventKeydown(event: KeyboardEvent) {
+  if (event.target !== calendarEvent || !['Enter', ' '].includes(event.key))
+    return
+  event.preventDefault()
+  event.stopImmediatePropagation()
+  if (event.key === 'Enter' && !event.repeat) popup.value?.show(event)
+}
+
+function onEventKeyup(event: KeyboardEvent) {
+  if (event.target !== calendarEvent || event.key !== ' ') return
+  event.preventDefault()
+  event.stopImmediatePropagation()
+  popup.value?.show(event)
+}
+
+onMounted(() => {
+  calendarEvent = card.value?.$el.closest('[data-event-id]') ?? null
+  // Schedule-X owns the single focus stop; intercept before its modal handler.
+  calendarEvent?.addEventListener('keydown', onEventKeydown, true)
+  calendarEvent?.addEventListener('keyup', onEventKeyup, true)
+})
+onBeforeUnmount(() => {
+  calendarEvent?.removeEventListener('keydown', onEventKeydown, true)
+  calendarEvent?.removeEventListener('keyup', onEventKeyup, true)
+})
+
 const props = defineProps({
   readOnly: { type: Boolean, default: false },
   timezone: {

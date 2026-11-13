@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { filesShare } from './fileHelper'
+import { canShareFiles, fileShare, filesShare } from './fileHelper'
 
 function setNavigatorShare(
   canShare: (data?: ShareData) => boolean,
@@ -39,7 +39,7 @@ describe('filesShare', () => {
     await expect(filesShare(files)).rejects.toThrow(
       'Specified data cannot be shared.',
     )
-    expect(canShare).toHaveBeenCalledWith({ title: 'Files', files })
+    expect(canShare).toHaveBeenCalledWith({ files })
     expect(share).not.toHaveBeenCalled()
   })
 
@@ -52,7 +52,9 @@ describe('filesShare', () => {
       share,
     )
 
-    await expect(filesShare([])).resolves.toBeUndefined()
+    await expect(
+      filesShare([new File(['a'], 'a.txt')]),
+    ).resolves.toBeUndefined()
   })
 
   test('rethrows non-cancellation errors', async () => {
@@ -62,6 +64,34 @@ describe('filesShare', () => {
       vi.fn().mockRejectedValue(error),
     )
 
-    await expect(filesShare([])).rejects.toBe(error)
+    await expect(filesShare([new File(['a'], 'a.txt')])).rejects.toBe(error)
+  })
+
+  test.each(['share', 'canShare'])(
+    'rejects gracefully without navigator.%s',
+    async (method) => {
+      setNavigatorShare(
+        vi.fn(() => true),
+        vi.fn(),
+      )
+      Reflect.deleteProperty(navigator, method)
+      const file = new File(['a'], 'a.txt')
+      expect(canShareFiles([file])).toBe(false)
+      await expect(fileShare(file)).rejects.toThrow(
+        'Specified data cannot be shared.',
+      )
+    },
+  )
+
+  test('checks the exact files without letting title bypass file support', async () => {
+    const file = new File(['a'], 'a.txt')
+    const canShare = vi.fn((data?: ShareData) => !data?.files)
+    const share = vi.fn()
+    setNavigatorShare(canShare, share)
+    expect(canShareFiles([file])).toBe(false)
+    await expect(fileShare(file)).rejects.toThrow(
+      'Specified data cannot be shared.',
+    )
+    expect(share).not.toHaveBeenCalled()
   })
 })

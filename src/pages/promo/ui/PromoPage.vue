@@ -1,6 +1,7 @@
 <template>
   <QScrollArea
     class="absolute-full fit flex flex-center"
+    :content-style="{ width: '100%' }"
     :class="{
       'bg-white text-dark': !$q.dark.isActive,
       'bg-dark text-white': $q.dark.isActive,
@@ -12,7 +13,7 @@
     />
     <QParallax
       class="promo-hero bg-accent"
-      :height="$q.screen.gt.sm ? 540 : 640"
+      :height="heroHeight"
       :speed="0.45"
     >
       <template #media>
@@ -29,10 +30,15 @@
           paddingRight: $q.screen.gt.sm ? 'calc(50vw / 2)' : null,
         }"
       >
+        <QResizeObserver
+          @resize="({ height }) => (heroContentHeight = height)"
+        />
         <h1
           class="text-white text-uppercase text-center text-weight-light no-margin no-padding"
           :style="{
-            'font-size': !$q.screen.gt.sm ? '5vmax' : '3vmax',
+            'font-size': !$q.screen.gt.sm
+              ? 'clamp(2.5rem, 5vmax, 6.25rem)'
+              : 'clamp(2.25rem, 3vmax, 5.625rem)',
             'line-height': 1,
           }"
         >
@@ -1059,8 +1065,9 @@ import {
   QBanner,
   QParallax,
   QScrollObserver,
+  QResizeObserver,
 } from 'quasar'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import useLangStore from '@/shared/model/lang'
@@ -1077,6 +1084,10 @@ const i18n = useI18n()
 const langStore = useLangStore()
 const $t = i18n.t
 const $q = useQuasar()
+const heroContentHeight = ref(0)
+const heroHeight = computed(() =>
+  Math.max($q.screen.gt.sm ? 540 : 640, Math.ceil(heroContentHeight.value)),
+)
 const promoAccentColor = computed(() =>
   $q.dark.isActive ? 'purple-3' : 'accent',
 )
@@ -1115,8 +1126,7 @@ function privacyPage() {
 }
 
 function onPromoScroll({ position }: { position: { top: number } }) {
-  const secondScreenOffset = $q.screen.gt.sm ? 540 : 640
-  emit('headerConnectVisibility', position.top >= secondScreenOffset)
+  emit('headerConnectVisibility', position.top >= heroHeight.value)
 }
 
 useMeta(metaData)
