@@ -5,7 +5,11 @@ export default boot(() => {
   if (!import.meta.env.QUASAR_PWA_MODE) {
     return
   }
-  if (!navigator.serviceWorker) {
+  if (
+    !navigator.serviceWorker ||
+    !('Notification' in window) ||
+    Notification.permission !== 'granted'
+  ) {
     return
   }
 

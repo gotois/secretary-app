@@ -84,7 +84,7 @@ export default defineConfig((ctx: QuasarContext) => {
       vueOptionsAPI: true,
       defineEnv: {
         MCP_APP: String(mcpApp),
-        secretary: process.env.SECRETARY_HOST,
+        secretary: process.env.SECRETARY_ISSUER,
         server: process.env.SERVER_HOST,
         telegram_bot_name: process.env.TELEGRAM_BOT_NAME,
         google_client_id: process.env.GOOGLE_CLIENT_ID,

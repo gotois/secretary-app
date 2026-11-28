@@ -50,6 +50,14 @@ export default defineStore('auth', {
     },
     async logout() {
       await deleteBackendSession()
+      // A signed-out browser should stop receiving reminders for this account.
+      try {
+        const registration = await navigator.serviceWorker?.getRegistration()
+        const subscription = await registration?.pushManager?.getSubscription()
+        await subscription?.unsubscribe()
+      } catch (error) {
+        console.warn('Unable to unsubscribe from Web Push', error)
+      }
       this.authenticated = false
       this.webId = null
       SessionStorage.remove('restorePreviousSession')

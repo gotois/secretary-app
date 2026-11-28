@@ -30,6 +30,7 @@ export default {
     },
     privacy: {
       title: 'Пользовательское соглашение',
+      licenceDownload: 'Скачать персональный экземпляр лицензии (PDF)',
     },
     tutorial: {
       welcome: { title: `Добро пожаловать в сервис "${productName}"` },

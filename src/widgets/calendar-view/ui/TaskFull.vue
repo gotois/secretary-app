@@ -227,17 +227,16 @@ async function prepareFilesToShare() {
   preparingFiles.value = true
   const attachments = props.attaches.map(({ url }) => url)
   const eventId = props.eventId
+  const isCurrentSelection = () =>
+    !disposed &&
+    eventId === props.eventId &&
+    attachments.length === props.attaches.length &&
+    attachments.every((url, index) => url === props.attaches[index].url)
   try {
     const files = await Promise.all(
       attachments.map((url) => getFileFromUrl(url)),
     )
-    if (
-      disposed ||
-      eventId !== props.eventId ||
-      attachments.length !== props.attaches.length ||
-      attachments.some((url, index) => url !== props.attaches[index].url)
-    )
-      return
+    if (!isCurrentSelection()) return
     if (!canShareFiles(files)) {
       $q.notify({
         type: 'info',
@@ -255,6 +254,8 @@ async function prepareFilesToShare() {
         },
       ],
     }).onOk(() => {
+      // The task can change while the user is deciding in the share sheet.
+      if (!isCurrentSelection()) return
       void filesShare(files).catch((error: unknown) => {
         console.error(error)
         $q.notify({

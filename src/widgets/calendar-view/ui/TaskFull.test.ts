@@ -105,6 +105,30 @@ describe('TaskFull', () => {
     expect(wrapper.emitted('remove')).toHaveLength(1)
   })
 
+  test('does not share attachments from a previously selected task', async () => {
+    mocks.getFile.mockResolvedValue(new File(['image'], 'photo.png'))
+    const wrapper = render({
+      attaches: [
+        {
+          '@type': 'Image',
+          'mediaType': 'image/png',
+          'url': 'https://example.com/photo.png',
+        },
+      ],
+    })
+    await wrapper.get('button[icon="share"]').trigger('click')
+    const prepare = mocks.onOk.mock.calls[0][0] as (action: {
+      id: string
+    }) => Promise<void>
+    await prepare({ id: 'share' })
+
+    const share = mocks.onOk.mock.calls[1][0] as () => void
+    await wrapper.setProps({ eventId: '43' })
+    share()
+
+    expect(mocks.share).not.toHaveBeenCalled()
+  })
+
   test.each([false, true])(
     'prepares on request and requires a fresh share click (unsupported=%s)',
     async (unsupported) => {

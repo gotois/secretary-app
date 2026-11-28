@@ -30,6 +30,7 @@ export default {
     },
     privacy: {
       title: 'Privacy policy',
+      licenceDownload: 'Download your licence agreement (PDF)',
     },
     tutorial: {
       welcome: { title: `Welcome to "${productName}"` },
