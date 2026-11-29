@@ -343,12 +343,14 @@ function onSheet() {
       color: 'primary',
       id: Action.PUBLISH,
     })
+    /* FIXME(secretary-c3a3): вернуть пункт после реализации рабочей ссылки на согласование.
     group2.push({
       label: $t('components.archiveList.sheet.link.label'),
       icon: 'link',
       color: 'primary',
       id: Action.LINK,
     })
+    */
   }
   if ($q.platform.is.android) {
     group2.push({

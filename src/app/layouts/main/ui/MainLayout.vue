@@ -52,6 +52,7 @@
           @click="onToggleLeftDrawer"
         />
         <ToolbarTitleComponent class="text-center" />
+        <!-- TODO: Restore this button when the right chat drawer is re-enabled.
         <QBtn
           v-if="$q.screen.xs || $q.screen.sm || $q.screen.md"
           flat
@@ -60,6 +61,7 @@
           icon="menu"
           @click="layoutStore.rightDrawerOpen = !layoutStore.rightDrawerOpen"
         />
+        -->
       </QToolbar>
     </QHeader>
     <QDrawer
