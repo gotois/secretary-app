@@ -4,6 +4,10 @@
     v-ripple
     flat
     :dark="!$q.dark.isActive"
+    :class="{
+      'bg-grey-4': isPast && $q.dark.isActive,
+      'bg-grey-9': isPast && !$q.dark.isActive,
+    }"
     bordered
     square
   >
@@ -22,7 +26,10 @@
           {{ title }}
         </div>
       </div>
-      <div class="text-caption text-red ellipsis">
+      <div
+        class="text-caption ellipsis"
+        :class="{ 'text-red': !isPast }"
+      >
         ⏰
         {{ formatTime(start) }}
         -
@@ -86,6 +93,7 @@
 </template>
 <script lang="ts" setup>
 import {
+  computed,
   defineAsyncComponent,
   onBeforeUnmount,
   onMounted,
@@ -140,6 +148,7 @@ onBeforeUnmount(() => {
 })
 
 const props = defineProps({
+  now: { type: Number, default: () => Date.now() },
   readOnly: { type: Boolean, default: false },
   timezone: {
     type: String,
@@ -195,6 +204,15 @@ const props = defineProps({
     default: null,
   },
 })
+
+const endTime = computed(() => {
+  const end = props.end
+  // Schedule-X represents the last day of an all-day event inclusively.
+  return eventDate(
+    'epochMilliseconds' in end ? end : end.add({ days: 1 }),
+  ).getTime()
+})
+const isPast = computed(() => endTime.value <= props.now)
 
 function eventDate(value: Temporal.PlainDate | Temporal.ZonedDateTime): Date {
   return new Date(

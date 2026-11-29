@@ -1,8 +1,10 @@
 import { LocalStorage, Notify, SessionStorage } from 'quasar'
 import { createRouter, createWebHistory } from 'vue-router'
+import { retrieveRawInitData } from '@tma.js/sdk'
 import useAuthStore from '@/entities/oidc-session'
 import useLangStore from '@/shared/model/lang'
 import { deleteDatabases, reset } from '@/shared/lib/databaseService'
+import { isTMA } from '@/shared/lib/detector'
 import { ROUTE_NAMES } from '@/shared/config/routes'
 import routes from './routes'
 
@@ -34,6 +36,19 @@ export function createAppRouter() {
             : 'Backend unavailable. The app is working locally.',
           timeout: 0,
           type: 'warning',
+          actions: [
+            {
+              label: langStore.isRussian ? 'Войти снова' : 'Sign in again',
+              color: 'dark',
+              noDismiss: true,
+              handler: () => {
+                authStore.login(
+                  import.meta.env.secretary,
+                  isTMA.value ? retrieveRawInitData() : undefined,
+                )
+              },
+            },
+          ],
         })
       })
 

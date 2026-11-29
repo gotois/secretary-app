@@ -85,18 +85,27 @@ describe('shared calendar presentation', () => {
     await wrapper.setProps({ locale: 'en-US' })
     expect(mocks.create.mock.calls.at(-1)![1]).toBe('en-US')
   })
-  test('shows a retry action for an initial error and disables navigation while loading', async () => {
+  test('hides navigation for an initial error and restores it after recovery', async () => {
     const wrapper = render({
       calendar: undefined,
       error: 'Failed',
       readOnly: true,
     })
     expect(wrapper.text()).toContain('Failed')
+    const header = wrapper.get('.calendar-header')
+    expect(header.isVisible()).toBe(false)
     await wrapper.get('[data-test="calendar-retry"]').trigger('click')
     expect(wrapper.emitted('refresh')).toHaveLength(1)
     await wrapper.setProps({ loading: true })
+    expect(header.isVisible()).toBe(false)
+    await wrapper.setProps({
+      calendar: 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR\r\n',
+      error: undefined,
+      loading: false,
+    })
+    expect(header.isVisible()).toBe(true)
     expect(
       wrapper.get('[aria-label="Следующая неделя"]').attributes('disabled'),
-    ).toBeDefined()
+    ).toBeUndefined()
   })
 })

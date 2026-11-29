@@ -11,6 +11,7 @@
     }"
   >
     <div
+      v-show="!showCalendarError"
       class="calendar-header flex full-width items-center justify-between shadow-4 no-wrap"
       :class="{
         'bg-white': !$q.dark.isActive,
@@ -88,13 +89,14 @@
         @refresh="onRefresh"
       >
         <ScheduleXCalendar
-          v-if="calendarApp && (!calendarLoadError || readOnly)"
+          v-if="calendarApp && !showCalendarError"
           :key="calendarRevision"
           :calendar-app="calendarApp"
         >
           <template #dateGridEvent="{ calendarEvent }">
             <CalendarEventCard
               class="fit"
+              :now="now"
               :event-id="calendarEvent.taskUid"
               :read-only="readOnly"
               :timezone="timezone"
@@ -116,6 +118,7 @@
             <CalendarEventCard
               class="fit"
               horizontal
+              :now="now"
               :event-id="calendarEvent.taskUid"
               :read-only="readOnly"
               :timezone="timezone"
@@ -135,7 +138,7 @@
           </template>
         </ScheduleXCalendar>
         <div
-          v-else-if="calendarLoadError"
+          v-else-if="showCalendarError"
           class="absolute-full column flex-center q-gutter-md"
           data-test="calendar-error"
         >
@@ -166,7 +169,15 @@
   </QPage>
 </template>
 <script lang="ts" setup>
-import { computed, nextTick, ref, shallowRef, watch } from 'vue'
+import {
+  computed,
+  nextTick,
+  onMounted,
+  onUnmounted,
+  ref,
+  shallowRef,
+  watch,
+} from 'vue'
 import {
   useQuasar,
   QVirtualScroll,
@@ -206,6 +217,9 @@ const calendarRevision = ref(0)
 const calendarControls = createCalendarControlsPlugin()
 const localError = shallowRef<unknown>()
 const calendarLoadError = computed(() => props.error || localError.value)
+const showCalendarError = computed(() =>
+  Boolean(calendarLoadError.value && (!props.readOnly || !calendarApp.value)),
+)
 const selectedDay = ref(
   props.selectedDate || Temporal.Now.plainDateISO(props.timezone).toString(),
 )
@@ -213,6 +227,15 @@ const weeks = ref<Date[]>([])
 const virtualScroll = ref<InstanceType<typeof QVirtualScroll>>()
 const scrollAreaRef = ref<InstanceType<typeof QScrollArea>>()
 const pullToRefreshRef = ref<InstanceType<typeof QPullToRefresh>>()
+const now = ref(Date.now())
+let clock: ReturnType<typeof setInterval> | undefined
+
+onMounted(() => {
+  clock = setInterval(() => {
+    now.value = Date.now()
+  }, 1000)
+})
+onUnmounted(() => clearInterval(clock))
 
 function calendarPageStyle(offset: number, height: number) {
   return {
