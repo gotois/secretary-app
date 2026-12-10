@@ -64,11 +64,11 @@ defineProps({
 })
 
 const loginOptions = ref([
-  import.meta.env.secretary,
+  import.meta.env.oidc_issuer,
   'https://login.inrupt.com',
   'https://login.inrupt.net',
 ])
-const oidcIssuer = ref(import.meta.env.secretary)
+const oidcIssuer = ref(import.meta.env.oidc_issuer)
 
 function onNewValueIssuer(value: string, done: (value: string) => void) {
   if (loginOptions.value.includes(value)) {

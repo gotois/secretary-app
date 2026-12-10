@@ -307,7 +307,7 @@ function setMeta(value: number) {
   }
 }
 
-async function onLogin(oidcIssuer: string = import.meta.env.secretary) {
+async function onLogin(oidcIssuer: string = import.meta.env.oidc_issuer) {
   if (loginPending.value) {
     return
   }

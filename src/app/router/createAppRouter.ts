@@ -43,7 +43,7 @@ export function createAppRouter() {
               noDismiss: true,
               handler: () => {
                 authStore.login(
-                  import.meta.env.secretary,
+                  import.meta.env.oidc_issuer,
                   isTMA.value ? retrieveRawInitData() : undefined,
                 )
               },

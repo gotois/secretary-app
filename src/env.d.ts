@@ -8,7 +8,7 @@ declare namespace NodeJS {
 
 interface ImportMetaEnv {
   readonly [key: string]: string | boolean | undefined
-  readonly secretary: string
+  readonly oidc_issuer: string
   readonly server: string
   readonly telegram_bot_name: string
   readonly google_client_id: string
